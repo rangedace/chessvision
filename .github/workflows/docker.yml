@@ -34,7 +34,7 @@ jobs:
           container=$(docker run --rm --detach -p 127.0.0.1:8080:80 chessvision:ci)
           trap 'status=$?; if [ "$status" -ne 0 ]; then docker logs "$container"; fi; docker stop "$container" >/dev/null' EXIT
           base=http://127.0.0.1:8080
-          page=$(curl --retry 10 --retry-connrefused --retry-delay 1 --fail --silent --show-error "$base/")
+          page=$(curl --retry 10 --retry-all-errors --retry-delay 1 --fail --silent --show-error "$base/")
           if [[ "$page" != *'<title>ChessVision'* ]]; then
             echo 'La page servie ne contient pas le titre ChessVision.'
             exit 1
