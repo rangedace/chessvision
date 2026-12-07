@@ -96,7 +96,7 @@ let selected: Square | null = null
 let focusedSquare: Square = 'e2'
 let draft: Map<Square, Piece> | null = null
 let brush: Piece | 'erase' | null = null
-let searching = false
+let searchTime: number | null = null
 let bestMove: string | null = null
 let variations: Variation[] = []
 let previousScore: Variation['score'] | undefined
@@ -170,7 +170,7 @@ function coordinateLabel(kind: string, value: string) {
 
 function renderArrow(order: Square[]) {
   boardArrow.replaceChildren()
-  if (!bestMove || searching || draft) return
+  if (!bestMove || searchTime !== null || draft) return
   const moves = [...new Set([bestMove, ...variations.map(line => line.moves[0])])].slice(0, 3)
   const arrows = moves.flatMap((move, index) => {
     const { from, to } = uciMove(move)
@@ -259,7 +259,7 @@ function currentFen() {
 
 function refreshFenControls() {
   const invalid = fenInput.getAttribute('aria-invalid') === 'true'
-  calculate.disabled = !!draft || game.board.isGameOver() || (invalid && !searching)
+  calculate.disabled = !!draft || game.board.isGameOver() || (invalid && searchTime === null)
   copyFen.disabled = !!draft || invalid
 }
 
@@ -334,15 +334,15 @@ function renderHistory(line: Game['line']) {
 
 function renderAnalysis() {
   refreshFenControls()
-  timeInput.disabled = searching
-  calculate.innerHTML = searching
+  timeInput.disabled = searchTime !== null
+  calculate.innerHTML = searchTime !== null
     ? `<span aria-hidden="true">${square}</span> Arrêter l’analyse`
     : `<span aria-hidden="true">${zap}</span> Calculer le meilleur coup`
 
   results.replaceChildren()
-  if (searching) {
+  if (searchTime !== null) {
     const depth = variations[0]?.depth
-    const seconds = Number(timeInput.value) / 1000
+    const seconds = searchTime / 1000
     results.innerHTML = `<div class="empty-result"><span class="spinner" aria-hidden="true"></span>
       <strong>Analyse en cours · ${seconds} s</strong><p>${depth ? `Profondeur atteinte · ${depth}` : 'Stockfish prépare la recherche…'}</p></div>`
     return
@@ -438,7 +438,7 @@ function variantsSan(moves: string[]) {
 
 function clearAnalysis() {
   engine.cancel()
-  searching = false
+  searchTime = null
   bestMove = null
   variations = []
   activeLine = null
@@ -459,7 +459,7 @@ function showPosition(refreshFen = true) {
   restoreAnalysis()
   saveSession()
   renderGame(refreshFen)
-  if (!draft && previousScore && !variations.length && !game.board.isGameOver()) startAnalysis(true)
+  if (!draft && previousScore && !variations.length && !game.board.isGameOver()) startAnalysis(1000)
 }
 
 function navigate(index: number) {
@@ -614,28 +614,25 @@ boardElement.addEventListener('keydown', event => {
   next.focus()
 })
 
-function startAnalysis(background = false) {
+function startAnalysis(time: number) {
   previousScore = positionScore() ?? previousScore
   clearAnalysis()
-  searching = !background
-  const time = background ? 1000 : Number(timeInput.value)
+  searchTime = time
   const position = game.enginePosition()
-  if (!background) {
-    renderAnalysis()
-    renderBoard()
-    analysisStatus.textContent = 'Analyse en cours.'
-  }
+  renderAnalysis()
+  renderBoard()
+  analysisStatus.textContent = 'Analyse en cours.'
   engine.start({
     position,
     time,
     variationCount: Math.min(3, game.board.moves().length),
     onUpdate(lines) {
       variations = lines
-      if (!background) renderAnalysis()
+      renderAnalysis()
       renderEvaluation()
     },
     onFinish(move, lines) {
-      searching = false
+      searchTime = null
       const saved = analyses.get(position)
       if (move && (!saved || (lines.length >= saved.variations.length
         && (lines[0]?.depth ?? 0) >= (saved.variations[0]?.depth ?? 0)))) {
@@ -643,28 +640,24 @@ function startAnalysis(background = false) {
         saveSession()
       }
       restoreAnalysis(position)
-      if (!background) {
-        analysisStatus.textContent = bestMove ? `Meilleur coup : ${variantsSan([bestMove])[0]}.` : 'Analyse arrêtée.'
-      }
+      analysisStatus.textContent = bestMove ? `Meilleur coup : ${variantsSan([bestMove])[0]}.` : 'Analyse arrêtée.'
       renderAnalysis()
       renderBoard()
     },
     onError(message) {
-      searching = false
+      searchTime = null
       restoreAnalysis(position)
-      if (!background) {
-        analysisError = message
-        analysisStatus.textContent = message
-        renderAnalysis()
-      }
+      analysisError = message
+      analysisStatus.textContent = message
+      renderAnalysis()
       renderBoard()
     },
   })
 }
 
 calculate.addEventListener('click', () => {
-  if (searching) engine.stop()
-  else startAnalysis()
+  if (searchTime !== null) engine.stop()
+  else startAnalysis(Number(timeInput.value))
 })
 
 function readEditorSettings(fen: string) {

@@ -435,6 +435,67 @@ textarea { display: block; padding: .55rem; font-family: ui-monospace, monospace
   .palette { margin-left: .58rem; }
 }
 
+@media (min-width: 60rem) and (min-height: 48rem) {
+  body {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100dvh;
+    min-height: 0;
+  }
+  main.shell { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+  .header-layout { min-height: 3.6rem; }
+  .intro { padding-block: .45rem; }
+  .intro h1 { font-size: 2.25rem; }
+  .intro p { margin-top: .25rem; }
+  .workspace { grid-template-rows: minmax(0, 1fr); }
+  .board-card {
+    display: flex;
+    flex-direction: column;
+    max-height: 100%;
+    container-type: inline-size;
+    --eval-width: .56rem;
+    --board-gap: .45rem;
+  }
+  .board-card > :not(.board-area) { flex-shrink: 0; }
+  .palette {
+    grid-template-columns: repeat(13, minmax(0, 2.75rem));
+    justify-content: center;
+    margin-inline: 0;
+  }
+  .board-area {
+    /* Reserve the square's natural height and let the controls take priority when space is tight. */
+    block-size: calc(100cqw - var(--eval-width) - var(--board-gap));
+    min-height: 0;
+    container-type: size;
+    justify-content: center;
+    align-items: center;
+    gap: var(--board-gap);
+    --board-size: min(100cqh, 100cqw - var(--eval-width) - var(--board-gap));
+  }
+  .board-wrap { flex: 0 0 var(--board-size); }
+  .eval-bar {
+    flex-basis: var(--eval-width);
+    height: var(--board-size);
+  }
+  .sidebar { display: flex; flex-direction: column; gap: .6rem; max-height: 100%; }
+  .sidebar > :not(.history-card) { flex-shrink: 0; }
+  .history-card { display: flex; flex-direction: column; min-height: 0; }
+  .history-card .card-heading { flex-shrink: 0; }
+  .history { min-height: 0; }
+  .analysis-card { padding: .65rem .95rem; }
+  .analysis-options { margin-block: .45rem .35rem; }
+  .calculate { min-height: 2.45rem; }
+  .results, .variants { margin-top: .5rem; }
+  .best-result { padding-block: .3rem; }
+  .best-result strong { font-size: 1.55rem; }
+  .variant { padding-block: .2rem; }
+  .variant-row > .button { min-height: 1.8rem; padding-block: .25rem; }
+  .history-card, .fen-card { padding-block: .5rem .55rem; }
+  .fen-card .card-heading { margin-bottom: .15rem; }
+  .fen-value { padding-block: .3rem; resize: none; }
+  .site-footer { margin-block: .45rem .65rem; padding-top: .45rem; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
 }
