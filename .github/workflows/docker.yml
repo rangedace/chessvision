@@ -32,10 +32,21 @@ jobs:
       - name: Vérifier le site, les pièces et le moteur WebAssembly
         run: |
           container=$(docker run --rm --detach -p 127.0.0.1:8080:80 chessvision:ci)
-          trap 'docker stop "$container" >/dev/null' EXIT
-          curl --retry 10 --retry-connrefused --retry-delay 1 --fail --silent http://127.0.0.1:8080/ | grep -q '<title>ChessVision'
-          curl --fail --silent --head http://127.0.0.1:8080/pieces/neo-wk.png | grep -iq '^Content-Type: image/png'
-          curl --fail --silent --head http://127.0.0.1:8080/engine/stockfish-19-lite-single.wasm | grep -iq '^Content-Type: application/wasm'
+          trap 'status=$?; if [ "$status" -ne 0 ]; then docker logs "$container"; fi; docker stop "$container" >/dev/null' EXIT
+          base=http://127.0.0.1:8080
+          page=$(curl --retry 10 --retry-connrefused --retry-delay 1 --fail --silent --show-error "$base/")
+          if [[ "$page" != *'<title>ChessVision'* ]]; then
+            echo 'La page servie ne contient pas le titre ChessVision.'
+            exit 1
+          fi
+          check_type() {
+            local path=$1 expected=$2 actual
+            actual=$(curl --head --fail --silent --show-error --output /dev/null --write-out '%{content_type}' "$base/$path")
+            echo "$path → $actual"
+            [[ "$actual" == "$expected" ]]
+          }
+          check_type pieces/neo-wk.png image/png
+          check_type engine/stockfish-19-lite-single.wasm application/wasm
 
   publish:
     needs: verify
